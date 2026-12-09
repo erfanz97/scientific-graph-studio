@@ -108,9 +108,10 @@ sgs_verify_file <- function(path, width_mm, height_mm, dpi) {
     raw <- readBin(path, "raw", file.info(path)$size)
     txt <- rawToChar(raw[raw != as.raw(0)])
     out$pdf_header_ok <- startsWith(txt, "%PDF-")
-    out$embedded_font_streams <- length(gregexpr("/FontFile[23]?", txt)[[1]][gregexpr("/FontFile[23]?", txt)[[1]] > 0])
-    fonts <- regmatches(txt, gregexpr("/BaseFont\\s*/[A-Za-z0-9+_-]+", txt))[[1]]
-    out$fonts <- I(unique(sub("/BaseFont\\s*/", "", fonts)))
+    streams <- gregexpr("/FontFile[23]?", txt, useBytes = TRUE)[[1]]
+    out$embedded_font_streams <- sum(streams > 0)
+    fonts <- regmatches(txt, gregexpr("/BaseFont\\s*/[A-Za-z0-9+_-]+", txt, useBytes = TRUE))[[1]]
+    out$fonts <- I(unique(sub("/BaseFont\\s*/", "", fonts, useBytes = TRUE)))
     out$fonts_embedded <- out$embedded_font_streams > 0 || length(out$fonts) == 0
   }
   out

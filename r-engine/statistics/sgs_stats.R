@@ -525,6 +525,7 @@ sgs_factorial_anova <- function(data, value, factors, type = 3, posthoc_by = NUL
                                 covariates = NULL, alpha = 0.05, conf = 0.95) {
   if (!requireNamespace("car", quietly = TRUE)) stop("Package 'car' is required.", call. = FALSE)
   .sgs_need(data, c(value, factors, covariates))
+  type <- as.integer(type)
   if (length(factors) < 1 || length(factors) > 3) stop("Choose one to three factors.", call. = FALSE)
   warnings <- character()
   cc <- .sgs_complete(data, c(value, factors, covariates), warnings); d <- cc$data; warnings <- cc$warnings
