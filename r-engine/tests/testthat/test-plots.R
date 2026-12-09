@@ -61,6 +61,12 @@ test_that("significance brackets come from the linked analysis only", {
   expect_s3_class(sgs_build_plot(groups, letters_spec)$plot, "ggplot")
 })
 
+test_that("paired plots treat numeric visit codes as discrete conditions", {
+  data <- data.frame(subject = rep(1:4, each = 2), visit = rep(0:1, 4), value = c(1, 2, 4, 5, 6, 8, 3, 5))
+  plot <- sgs_build_plot(data, list(chart = "paired", mapping = list(x = "visit", y = "value", subject = "subject")))$plot
+  expect_gt(nchar(sgs_render_png(plot, 80, 60, dpi = 72)$base64), 1000)
+})
+
 test_that("paired and trajectory plots require a subject ID", {
   pd <- sgs_demo_data("paired")
   expect_error(sgs_plot_code(list(chart = "paired", mapping = list(x = "condition", y = "value"))), "subject")

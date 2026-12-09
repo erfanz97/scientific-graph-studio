@@ -320,21 +320,21 @@ export function filterRowIndices(cols: Column[], filters: Record<string, string>
 
 export interface Snapshot { columns: Column[]; steps: TransformStep[]; label: string; }
 
-export class History {
-  private past: Snapshot[] = [];
-  private future: Snapshot[] = [];
+export class History<T extends Snapshot = Snapshot> {
+  private past: T[] = [];
+  private future: T[] = [];
   constructor(private limit = 100) {}
-  push(s: Snapshot) {
+  push(s: T) {
     this.past.push(s);
     if (this.past.length > this.limit) this.past.shift();
     this.future = [];
   }
-  undo(current: Snapshot): Snapshot | undefined {
+  undo(current: T): T | undefined {
     const prev = this.past.pop();
     if (prev) this.future.push(current);
     return prev;
   }
-  redo(current: Snapshot): Snapshot | undefined {
+  redo(current: T): T | undefined {
     const next = this.future.pop();
     if (next) this.past.push(current);
     return next;

@@ -110,6 +110,14 @@ async function start() {
     Menu.setApplicationMenu(null);
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     window.webContents.on('will-attach-webview', (event) => event.preventDefault());
+    window.webContents.on('will-prevent-unload', (event) => {
+      if (!window) return;
+      const choice = dialog.showMessageBoxSync(window, {
+        type: 'warning', title: 'Unsaved changes', message: 'Close this project and discard unsaved changes?',
+        buttons: ['Keep editing', 'Discard changes'], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (choice === 1) event.preventDefault();
+    });
     window.webContents.setWindowOpenHandler(({ url }) => {
       try {
         const link = new URL(url);

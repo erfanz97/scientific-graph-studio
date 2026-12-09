@@ -87,8 +87,12 @@ sgs_palettes <- list(
     sprintf("used_font <- pub_font(%s)", rq(st$font_family)))
 }
 
-.code_levels <- function(col, levels) {
-  if (!has(col) || !has(levels)) return(character())
+.code_levels <- function(col, levels, discrete = FALSE) {
+  if (!has(col)) return(character())
+  if (!has(levels)) {
+    if (!discrete) return(character())
+    return(sprintf("if (!is.factor(data[[%s]])) data[[%s]] <- factor(data[[%s]])", rq(col), rq(col), rq(col)))
+  }
   sprintf("data[[%s]] <- factor(data[[%s]], levels = %s)", rq(col), rq(col), rc(levels))
 }
 
@@ -537,8 +541,9 @@ sgs_plot_code <- function(spec) {
   lines <- .code_header(spec, st)
   levels_x <- spec$levels$x %||% NULL
   levels_c <- spec$levels$colour %||% NULL
-  lines <- c(lines, .code_levels(m$x, levels_x), if (has(m$colour) && !identical(m$colour, m$x)) .code_levels(m$colour, levels_c))
   discrete_x <- family %in% c("distribution", "paired")
+  lines <- c(lines, .code_levels(m$x, levels_x, discrete = discrete_x),
+             if (has(m$colour) && !identical(m$colour, m$x)) .code_levels(m$colour, levels_c))
   colour_var <- switch(family, distribution = m$colour %||% m$x, paired = m$colour %||% m$x, univariate = if (chart == "ridgeline") m$x else m$colour,
                        longitudinal = m$colour, other = if (chart %in% c("km", "roc", "volcano", "heatmap", "forest", "bland_altman")) NULL else m$colour)
   builder <- switch(family,

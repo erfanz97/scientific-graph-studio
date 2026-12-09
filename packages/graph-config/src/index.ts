@@ -92,6 +92,7 @@ export interface Style {
   y_breaks_by?: number | null; x_breaks_by?: number | null; scientific_y: boolean; axis_linewidth?: number | null;
   tick_direction: 'out' | 'in'; x_label_angle: number; flip: boolean; risk_table: boolean; conf_int: boolean;
   facet?: string | null; facet_scales: 'fixed' | 'free_y' | 'free_x' | 'free'; grid_colour?: string | null;
+  panel_spacing?: number | null; plot_margin?: number[] | null; title_face?: 'plain' | 'bold' | 'italic' | 'bold.italic' | null;
 }
 
 export const DEFAULT_STYLE: Style = {
@@ -102,7 +103,7 @@ export const DEFAULT_STYLE: Style = {
   error: 'sd', error_width: 0.22, error_linewidth: 0.4, bar_alpha: 0.7, bar_width: 0.6,
   line_width: 0.6, line_type: 'solid', ribbon: false, ribbon_alpha: 0.2, trajectory_alpha: 0.25, show_trajectories: false, show_points: true,
   fit: 'lm', fit_se: true, prediction_interval: false, bins: 30, log_y: false, log_x: false, scientific_y: false,
-  tick_direction: 'out', x_label_angle: 0, flip: false, risk_table: true, conf_int: true, facet_scales: 'fixed',
+  tick_direction: 'out', x_label_angle: 0, flip: false, risk_table: true, conf_int: true, facet_scales: 'fixed', title_face: 'bold',
 };
 
 export interface Annotation {
@@ -210,7 +211,9 @@ export function presetToJson(p: StylePreset): string {
 export function presetFromJson(text: string): StylePreset {
   const o = JSON.parse(text);
   if (o.format !== 'sgs-style-preset') throw new Error('Not a Scientific Graph Studio style preset.');
-  const allowed = new Set(Object.keys(DEFAULT_STYLE).concat(['colors', 'legend_title', 'legend_ncol', 'axis_linewidth', 'grid_colour']));
+  const allowed = new Set(Object.keys(DEFAULT_STYLE).concat(['colors', 'legend_title', 'legend_ncol', 'axis_linewidth', 'grid_colour', 'panel_spacing',
+    'plot_margin', 'show_equation', 'x_title', 'y_title', 'title', 'subtitle', 'caption', 'x_min', 'x_max', 'y_min', 'y_max',
+    'x_breaks_by', 'y_breaks_by', 'facet']));
   const style: Partial<Style> = {};
   for (const [k, v] of Object.entries(o.style ?? {})) if (allowed.has(k)) (style as Record<string, unknown>)[k] = v;
   return { id: String(o.id ?? `custom-${Date.now()}`), label: String(o.label ?? 'Custom'), journalWidths: o.journalWidths, style };

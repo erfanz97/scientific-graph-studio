@@ -17,7 +17,7 @@ const alias = {
 export default defineConfig({
   main: {
     resolve: { alias },
-    build: { outDir: 'out/main', rollupOptions: { input: resolve(__dirname, 'electron/main.ts'), external: ['electron'] } },
+    build: { outDir: 'out/main', rollupOptions: { input: resolve(__dirname, 'electron/main.ts'), external: ['electron'], output: { entryFileNames: 'index.js' } } },
   },
   preload: {
     resolve: { alias },

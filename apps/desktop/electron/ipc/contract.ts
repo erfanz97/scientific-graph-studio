@@ -52,7 +52,7 @@ export type FileKind = 'data' | 'project' | 'projectZip' | 'preset' | 'rscript' 
 export type SaveKind = 'project' | 'projectZip' | 'preset' | 'r' | 'xlsx' | 'docx';
 
 interface DataResult { columns: Column[]; profile: unknown }
-interface RResults {
+export interface RResults {
   ping: { pong: boolean; pid: number; protocol: number };
   env_status: Environment;
   list_fonts: { families: string[] };
