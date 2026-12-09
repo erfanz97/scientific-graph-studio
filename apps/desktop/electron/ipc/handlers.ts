@@ -55,7 +55,7 @@ export function registerHandlers(services: Services) {
     return active;
   };
   const emit = (channel: string, value: unknown) => services.window()?.webContents.send(channel, value);
-  const register = <T>(channel: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, action: (input: T) => unknown) => {
+  const register = <T>(channel: string, schema: z.ZodType<T>, action: (input: T) => unknown) => {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, input: unknown) => {
       const sender = event.senderFrame;
       if (event.sender !== window().webContents || !sender || sender !== event.sender.mainFrame || !services.trusted(sender.url)) {

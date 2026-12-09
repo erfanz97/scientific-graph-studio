@@ -39,6 +39,10 @@ export class ProjectStore {
   }
 
   stage(project: ProjectFile | null): void {
+    if (!project && this.active) {
+      const clear = this.writes.then(() => rm(this.snapshot, { force: true }));
+      this.writes = clear.catch((error) => this.log('Could not clear the autosave snapshot: ' + String(error)));
+    }
     this.active = project ?? undefined;
   }
 

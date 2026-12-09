@@ -6,7 +6,7 @@ export const PROJECT_FORMAT = 'scientific-graph-studio-project';
 
 const cell = z.union([z.number(), z.string(), z.boolean(), z.null()]);
 const column = z.object({ name: z.string(), type: z.enum(['numeric', 'text', 'factor', 'logical', 'date']), values: z.array(cell), levels: z.array(z.string()).optional() });
-const step = z.object({ op: z.string(), args: z.record(z.unknown()), at: z.string().optional(), note: z.string().optional() });
+const step = z.object({ op: z.string(), args: z.record(z.string(), z.unknown()), at: z.string().optional(), note: z.string().optional() });
 
 export const datasetSchema = z.object({
   id: z.string(), name: z.string(), tableType: z.string().default('column'),
@@ -14,18 +14,18 @@ export const datasetSchema = z.object({
   original: z.array(column),
   steps: z.array(step).default([]),
   current: z.array(column),
-  meta: z.record(z.object({ role: z.string().optional(), unit: z.string().optional(), unitConfirmed: z.boolean().optional(), description: z.string().optional() })).default({}),
+  meta: z.record(z.string(), z.object({ role: z.string().optional(), unit: z.string().optional(), unitConfirmed: z.boolean().optional(), description: z.string().optional() })).default({}),
   createdAt: z.string().optional(),
 });
 
 export const analysisSchema = z.object({
   id: z.string(), name: z.string(), datasetId: z.string(), defId: z.string(), design: z.string().optional(),
-  spec: z.object({ fn: z.string(), args: z.record(z.unknown()) }),
+  spec: z.object({ fn: z.string(), args: z.record(z.string(), z.unknown()) }),
   result: z.unknown().optional(), code: z.string().optional(), ranAt: z.string().optional(), stale: z.boolean().optional(),
 });
 
 export const graphSchema = z.object({
-  id: z.string(), name: z.string(), datasetId: z.string(), spec: z.record(z.unknown()),
+  id: z.string(), name: z.string(), datasetId: z.string(), spec: z.record(z.string(), z.unknown()),
   export: z.object({ width_mm: z.number(), height_mm: z.number(), dpi: z.number(), formats: z.array(z.string()) }).partial().optional(),
 });
 
@@ -47,7 +47,7 @@ export const projectSchema = z.object({
   analyses: z.array(analysisSchema).default([]),
   graphs: z.array(graphSchema).default([]),
   layouts: z.array(layoutSchema).default([]),
-  stylePresets: z.array(z.record(z.unknown())).default([]),
+  stylePresets: z.array(z.record(z.string(), z.unknown())).default([]),
   projectStyle: z.string().nullable().optional(),
   exports: z.array(z.object({ at: z.string(), files: z.array(z.string()), target: z.string().optional() })).default([]),
   exportSettings: z.object({ formats: z.array(z.string()), dpi: z.number(), widthPreset: z.string().optional() }).partial().default({}),

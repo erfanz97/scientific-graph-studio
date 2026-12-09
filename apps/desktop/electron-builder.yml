@@ -1,0 +1,48 @@
+appId: studio.scientificgraph.desktop
+productName: Scientific Graph Studio
+asar: true
+npmRebuild: false
+directories:
+  output: release
+files:
+  - out/**
+  - '!out/third-party-licenses.txt'
+  - package.json
+extraResources:
+  - from: out/third-party-licenses.txt
+    to: third-party-licenses.txt
+  - from: ../../r-engine
+    to: r-engine
+    filter:
+      - core/*.R
+      - statistics/*.R
+      - biomedical/*.R
+      - plots/*.R
+      - exports/*.R
+      - adapters/ggfigs/*.R
+      - setup/*.R
+fileAssociations:
+  - ext: sgsproj
+    name: Scientific Graph Studio Project
+    description: Scientific Graph Studio project file
+    role: Editor
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  artifactName: ScientificGraphStudio-Setup.exe
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Scientific Graph Studio
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+portable:
+  artifactName: ScientificGraphStudio-Portable.exe
+  useZip: true

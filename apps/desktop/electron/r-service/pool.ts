@@ -75,10 +75,12 @@ export class RService {
       void slot.worker.request(job.id, job.method, job.params, job.timeoutMs, this.progress)
         .then((reply) => {
           if (job.key && !this.closed) this.remember(job.key, reply);
+          if (job.method === 'run_code') slot.worker.stop();
           slot.job = undefined;
           job.resolve(reply);
           this.dispatch();
         }, (error) => {
+          if (job.method === 'run_code') slot.worker.stop();
           slot.job = undefined;
           job.reject(error);
           this.dispatch();

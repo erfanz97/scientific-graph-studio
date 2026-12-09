@@ -1,0 +1,44 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5.0'
+          use-public-rspm: true
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libfreetype6-dev libharfbuzz-dev libfribidi-dev libpng-dev libtiff-dev libjpeg-dev libxml2-dev libcurl4-openssl-dev libssl-dev libglpk-dev gfortran libicu-dev libcairo2-dev
+      - uses: actions/checkout@v4
+        with:
+          repository: erfanz97/gg-figs
+          ref: cb534d0f3671d216506d62543ba652c5238d65a4
+          path: vendor/gg-figs
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: Rscript r-engine/setup/install_packages.R jsonlite ggplot2 dplyr tidyr readr readxl patchwork ragg scales systemfonts svglite multcompView effectsize emmeans car lme4 lmerTest survival pROC png tiff openxlsx haven rstatix ggbeeswarm ggdist ggridges ggrepel ggsignif ggpubr drc nlme broom broom.mixed survminer officer renv testthat
+      - run: npm test
+      - run: npm run test:r
+      - run: npm run build
+      - if: runner.os == 'Windows'
+        run: npx --no-install install-electron
+      - if: runner.os == 'Windows'
+        run: node scripts/smoke-desktop.cjs

@@ -37,7 +37,7 @@ const styleFields: Record<string, z.ZodTypeAny> = Object.fromEntries(
 );
 const style = z.object({
   ...styleFields,
-  width_mm: dimensions.optional(), height_mm: dimensions.optional(), colors: z.record(text).nullish(),
+  width_mm: dimensions.optional(), height_mm: dimensions.optional(), colors: z.record(text, text).nullish(),
   legend_title: optionalText, legend_ncol: optionalNumber, x_title: optionalText, y_title: optionalText,
   title: optionalText, subtitle: optionalText, caption: optionalText, y_min: optionalNumber, y_max: optionalNumber,
   x_min: optionalNumber, x_max: optionalNumber, y_breaks_by: optionalNumber, x_breaks_by: optionalNumber,
@@ -109,11 +109,11 @@ export const methods = {
     dpi: dpi.optional(), export: exportTarget.optional(),
   }).strict(),
   write_report: z.discriminatedUnion('format', [
-    z.object({ format: z.literal('xlsx'), path, sheets: z.record(data) }).strict(),
+    z.object({ format: z.literal('xlsx'), path, sheets: z.record(text, data) }).strict(),
     z.object({ format: z.literal('docx'), path, title: text.optional(), blocks: z.array(z.discriminatedUnion('type', [
       z.object({ type: z.literal('heading'), text, level: number.optional() }).strict(),
       z.object({ type: z.literal('paragraph'), text }).strict(),
-      z.object({ type: z.literal('table'), rows: z.array(z.record(cell)) }).strict(),
+      z.object({ type: z.literal('table'), rows: z.array(z.record(text, cell)) }).strict(),
       z.object({ type: z.literal('image'), path, width_mm: dimensions.optional(), height_mm: dimensions.optional() }).strict(),
     ])) }).strict(),
   ]),

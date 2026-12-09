@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "description": "Scientific Graph Studio: R/ggplot2/gg-figs powered desktop app for biomedical statistics and publication figures",
   "license": "UNLICENSED",
+  "engines": { "node": ">=22.12.0" },
+  "overrides": { "tar": "^8.1.5" },
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -25,6 +27,7 @@
     "globals": "^16.5.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.0",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2",
+    "playwright-core": "^1.65.2"
   }
 }

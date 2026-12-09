@@ -6,6 +6,13 @@ release/
 .DS_Store
 coverage/
 .vite/
+# Local projects and credentials
+*.sgsproj
+.env
+.env.*
+.Renviron
+*.pfx
+*.p12
 # Local R libraries / renv cache
 r-engine/renv/library/
 r-engine/renv/staging/

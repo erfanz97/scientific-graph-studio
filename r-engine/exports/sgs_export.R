@@ -222,27 +222,30 @@ sgs_write_rproject <- function(dir, project, engine_dir, ggfigs_path, include_gg
   if (include_ggfigs && !is.null(ggfigs_path) && file.exists(ggfigs_path)) {
     file.copy(ggfigs_path, file.path(dir, "R", "gg_pub.R"), overwrite = TRUE)
   }
+  ggfigs_hash <- if (!is.null(ggfigs_path) && file.exists(ggfigs_path)) unname(tools::md5sum(ggfigs_path)) else NULL
   setup <- c("# setup.R -- load packages and helpers. Run scripts from the project root (open the .Rproj in RStudio).",
-             "if (!file.exists(\"R/gg_pub.R\")) stop(\"R/gg_pub.R (gg-figs) is missing. Download assets/gg_pub.R from https://github.com/erfanz97/gg-figs into R/.\")",
-             "source(\"R/gg_pub.R\")",
+             "ggfigs_file <- \"R/gg_pub.R\"",
+             "if (!file.exists(ggfigs_file)) {",
+             "  ggfigs_dir <- Sys.getenv(\"SGS_GGFIGS_DIR\")",
+             "  if (nzchar(ggfigs_dir)) ggfigs_file <- if (dir.exists(ggfigs_dir)) file.path(ggfigs_dir, \"assets\", \"gg_pub.R\") else ggfigs_dir",
+             "}",
+             "if (!file.exists(ggfigs_file)) stop(\"Set SGS_GGFIGS_DIR to your pinned gg-figs checkout, or add its assets/gg_pub.R to R/.\")",
+             if (!is.null(ggfigs_hash)) sprintf("if (!identical(unname(tools::md5sum(ggfigs_file)), %s)) stop(\"The gg-figs helper differs from the one used to export this project.\")", rq(ggfigs_hash)),
+             "source(ggfigs_file)",
              sprintf("for (f in c(%s)) source(file.path(\"R\", f))", paste(sprintf("\"%s\"", basename(sgs_runtime_files(engine_dir))), collapse = ", ")))
   writeLines(setup, file.path(dir, "scripts", "00_setup.R"))
   data_lines <- c("source(\"scripts/00_setup.R\")", "datasets <- list()")
   for (ds in project$datasets) {
     stub <- ds$file_stub
     raw_path <- file.path("data", "raw", paste0(stub, "_original.csv"))
+    replay_path <- file.path("data", "raw", paste0(stub, "_original.rds"))
     utils::write.csv(ds$original, file.path(dir, raw_path), row.names = FALSE, na = "")
+    saveRDS(ds$original, file.path(dir, replay_path))
     clean <- sgs_apply_steps(ds$original, ds$steps %||% list())
     utils::write.csv(clean[, setdiff(names(clean), c(".row_id", ".source_row_id")), drop = FALSE],
                      file.path(dir, "data", "clean", paste0(stub, "_clean.csv")), row.names = FALSE, na = "")
-    types <- vapply(ds$original, sgs_col_type, "")
-    data_lines <- c(data_lines, "", sprintf("# Dataset: %s (imported from %s)", ds$name, ds$import$path %||% "app"),
-                    sprintf("data <- read.csv(%s, check.names = FALSE, stringsAsFactors = FALSE)", encodeString(raw_path, quote = "\"")))
-    for (nm in names(types)) {
-      if (types[[nm]] == "factor") data_lines <- c(data_lines, sprintf("data[[%s]] <- factor(data[[%s]], levels = %s)", encodeString(nm, quote = "\""), encodeString(nm, quote = "\""),
-                                                                    paste(deparse(levels(ds$original[[nm]]), width.cutoff = 500L), collapse = "")))
-      if (types[[nm]] == "date") data_lines <- c(data_lines, sprintf("data[[%s]] <- as.Date(data[[%s]])", encodeString(nm, quote = "\""), encodeString(nm, quote = "\"")))
-    }
+    data_lines <- c(data_lines, "", sprintf("# Dataset: %s", comment_text(ds$name)),
+                    sprintf("data <- readRDS(%s)", rq(replay_path)))
     if (length(ds$steps)) data_lines <- c(data_lines, "# Recorded transformations (audit trail)", vapply(ds$steps, sgs_step_code, ""))
     data_lines <- c(data_lines, sprintf("datasets[[%s]] <- data", encodeString(ds$id, quote = "\"")))
   }
@@ -250,7 +253,7 @@ sgs_write_rproject <- function(dir, project, engine_dir, ggfigs_path, include_gg
   an_lines <- c("source(\"scripts/01_data.R\")", "results <- list()")
   for (an in project$analyses) {
     code <- sgs_analysis_code(an$spec, data_name = sprintf("datasets[[%s]]", encodeString(an$dataset_id, quote = "\"")))
-    an_lines <- c(an_lines, "", sprintf("# Analysis: %s", an$name), sprintf("results[[%s]] <- %s", encodeString(an$id, quote = "\""), code),
+    an_lines <- c(an_lines, "", sprintf("# Analysis: %s", comment_text(an$name)), sprintf("results[[%s]] <- %s", encodeString(an$id, quote = "\""), code),
                   sprintf("print(results[[%s]])", encodeString(an$id, quote = "\"")),
                   sprintf("sgs_save_result_tables(results[[%s]], file.path(\"results\", %s))", encodeString(an$id, quote = "\""), encodeString(an$file_stub %||% an$id, quote = "\"")))
   }
@@ -259,7 +262,7 @@ sgs_write_rproject <- function(dir, project, engine_dir, ggfigs_path, include_gg
   for (gr in project$graphs) {
     code <- sgs_plot_code(gr$spec)
     ex <- gr$export %||% list()
-    fig_lines <- c(fig_lines, "", sprintf("# Figure: %s", gr$name),
+    fig_lines <- c(fig_lines, "", sprintf("# Figure: %s", comment_text(gr$name)),
                    sprintf("data <- datasets[[%s]]", encodeString(gr$dataset_id, quote = "\"")),
                    sprintf("fig_%s <- local({", gr$file_stub), paste0("  ", strsplit(code, "\n")[[1]]), "})",
                    sprintf("save_pub(fig_%s, %s, width = %s, height = %s, dir = \"figures\", formats = c(\"pdf\", \"tiff\", \"png\"), dpi = %s, subdirs = FALSE)",
@@ -282,14 +285,14 @@ sgs_write_rproject <- function(dir, project, engine_dir, ggfigs_path, include_gg
               "2. Install packages: `install.packages(\"renv\"); renv::restore()` (or install the packages listed in `renv.lock`).",
               "3. `source(\"run_all.R\")`", "",
               "## Contents",
-              "- `data/raw/`: data as imported (before any transformation); `data/clean/`: after the recorded transformations",
+              "- `data/raw/`: original data in CSV and RDS; `data/clean/`: after the recorded transformations",
               "- `scripts/01_data.R`: import and the audit trail of transformations, replayed step by step",
               "- `scripts/02_analyses.R`: statistical analyses; tables are written to `results/`",
               "- `scripts/03_figures.R`: figures (vector PDF, 600-dpi LZW TIFF, PNG) written to `figures/`",
               "- `R/sgs_*.R`: Scientific Graph Studio runtime functions; `R/gg_pub.R`: gg-figs helpers",
               "", "## gg-figs",
-              "`R/gg_pub.R` comes from https://github.com/erfanz97/gg-figs. At the time of export that repository did not include a license file,",
-              "so do not redistribute it publicly without the author's permission; it is included only so this project runs on your machine.")
+              "Use the same gg-figs helper that produced this project. Set `SGS_GGFIGS_DIR` to your pinned checkout, or use a local `R/gg_pub.R`.",
+              "The library comes from https://github.com/erfanz97/gg-figs. Obtain permission before redistributing its source.")
   writeLines(readme, file.path(dir, "README.md"))
   normalizePath(dir, winslash = "/")
 }

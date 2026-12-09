@@ -31,6 +31,7 @@ test_that("multi-panel layout with six panels, English and Persian tags", {
 test_that("exported R project runs independently and reproduces the analysis", {
   skip_if(is.null(GGFIGS$path))
   d <- sgs_add_row_id(groups)
+  d$sample_label <- rep(c("001", "NA", "", NA_character_), length.out = nrow(d))
   proj <- list(name = "Repro test",
                datasets = list(list(id = "ds1", name = "Groups", original = d, file_stub = "groups",
                                     steps = list(list(op = "log", args = list(column = "value", base = 10, new_name = "log_value"))),
@@ -45,6 +46,7 @@ test_that("exported R project runs independently and reproduces the analysis", {
   sgs_write_rproject(dir, proj, Sys.getenv("SGS_ENGINE_DIR"), GGFIGS$path)
   expect_true(file.exists(file.path(dir, "run_all.R")))
   expect_true(file.exists(file.path(dir, "renv.lock")))
+  expect_identical(readRDS(file.path(dir, "data", "raw", "groups_original.rds"))$sample_label, d$sample_label)
   rscript <- file.path(R.home("bin"), "Rscript")
   status <- system2(rscript, c("-e", shQuote("setwd(commandArgs(TRUE)[1]); source('run_all.R')"), shQuote(dir)), stdout = TRUE, stderr = TRUE)
   expect_null(attr(status, "status"), info = paste(tail(status, 20), collapse = "\n"))
