@@ -1,0 +1,30 @@
+{
+  "name": "scientific-graph-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Scientific Graph Studio: R/ggplot2/gg-figs powered desktop app for biomedical statistics and publication figures",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @sgs/desktop",
+    "build": "npm run build -w @sgs/desktop",
+    "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @sgs/desktop",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:r": "Rscript r-engine/tests/run_tests.R",
+    "test:all": "npm run test && npm run test:r",
+    "dist:win": "npm run dist:win -w @sgs/desktop"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.5.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^3.2.4"
+  }
+}
