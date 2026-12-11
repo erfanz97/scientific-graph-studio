@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import * as Menu from '@radix-ui/react-menubar';
-import { Activity, ArrowDownToLine, BookOpen, ChartNoAxesCombined, ChevronDown, ClipboardPaste, Code2, Database,
-  FilePlus2, FileText, FlaskConical, FolderOpen, Grid2X2, LayoutGrid, Moon, Plus, Save, Settings2, Sun, Table2, X } from 'lucide-react';
+import { Activity, BookOpen, ChartNoAxesCombined, ChevronDown, Code2, Database,
+  FileText, FlaskConical, FolderOpen, Grid2X2, LayoutGrid, Moon, Plus, Save, Settings2, Sun, Table2, X } from 'lucide-react';
 import { ensureRowId, nRows, visibleColumns } from '@sgs/data-engine';
 import { emptyProject, newId, type ProjectFile } from '@sgs/project-manager';
 import type { ProjectOpened } from '../electron/ipc/contract';
 import { AnalysisWizard, ResultsView } from './analysis';
 import { Field, Modal } from './components';
 import { DataView } from './data';
-import { createGraph, ExportDialog, GraphInspector, GraphView, readSpec, sendSpec, useGraphRender } from './graph';
+import { ExportDialog, GraphInspector, GraphSuggestions, GraphView, readSpec, sendSpec, useGraphRender } from './graph';
 import { ImportDialog } from './import';
 import { active, addDataset, collectionTabs, report, run, useStudio, type Collection, type Tab } from './state';
 import { Transforms } from './transforms';
@@ -23,7 +23,7 @@ const collections = [
   { id: 'graphs', label: 'Graphs', addLabel: 'New graph', icon: ChartNoAxesCombined }, { id: 'layouts', label: 'Layouts', addLabel: 'New layout', icon: LayoutGrid },
 ] as const;
 
-type ModalName = 'new' | 'import' | 'clipboard' | 'analysis' | 'rerun' | 'transforms' | 'setup' | 'export' | 'help' | 'manage';
+type ModalName = 'new' | 'import' | 'clipboard' | 'analysis' | 'rerun' | 'graph' | 'transforms' | 'setup' | 'export' | 'help' | 'manage';
 type Theme = 'light' | 'dark' | 'system';
 type MenuAction = { title: string; run: () => void; shortcut?: string; disabled?: boolean };
 
@@ -32,10 +32,6 @@ function AppMenu({ label, items }: { label: string; items: MenuAction[] }) {
     {items.map((item) => <Menu.Item className="menu-item" key={item.title} disabled={item.disabled} onSelect={item.run}>
       {item.title}{item.shortcut && <kbd>{item.shortcut}</kbd>}</Menu.Item>)}
   </Menu.Content></Menu.Portal></Menu.Menu>;
-}
-
-function FileMenuAction({ run, children, primary = false }: { run: () => void; children: ReactNode; primary?: boolean }) {
-  return <button className={primary ? 'primary' : undefined} onClick={run}>{children}</button>;
 }
 
 const tableTypes = ['Column data', 'Grouped data', 'XY data', 'Paired data', 'Repeated measures', 'Longitudinal data', 'Survival data',
@@ -137,6 +133,7 @@ export function App() {
   const studio = useStudio();
   const { project, selected, tab, environment, activity, warning, error, dirty } = studio;
   const [modal, setModal] = useState<ModalName>();
+  const [draftSheet, setDraftSheet] = useState(false);
   const [theme, setTheme] = useState<Theme>('system');
   const [recent, setRecent] = useState<string[]>([]);
   const [recovery, setRecovery] = useState<ProjectFile | null>(null);
@@ -153,12 +150,14 @@ export function App() {
   const graphData = selectGraphDataset(project, graph);
   const analysisData = project.datasets.find((item) => item.id === analysis?.datasetId);
   const ready = Boolean(environment?.ggfigs.loaded && !environment.missing_required.length);
+  const showInspector = tab === 'Graph' && Boolean(graph && graphData);
   const preview = useGraphRender(project, graph, graphData, ready && (tab === 'Graph' || (tab === 'R code' && codeSource === 'graph')));
   const close = () => setModal(undefined);
   const toTab = (next: Tab) => useStudio.setState({ tab: next });
   const switchProject = useCallback((action: () => void) => {
-    if (useStudio.getState().dirty) setPending({ run: action });
-    else action();
+    const switchNow = () => { setDraftSheet(false); action(); };
+    if (useStudio.getState().dirty) setPending({ run: switchNow });
+    else switchNow();
   }, []);
 
   useEffect(() => {
@@ -175,8 +174,8 @@ export function App() {
     void window.sgs.call('env_status', {}).then(({ result }) => {
       if (!current) return;
       useStudio.setState({ environment: result });
-      if (!result.ggfigs.loaded || result.missing_required.length) setModal('setup');
-    }, () => { if (current) { setWorkerState('R setup required'); setModal('setup'); } });
+      if (!result.ggfigs.loaded || result.missing_required.length) setWorkerState('Set up R');
+    }, () => { if (current) setWorkerState('Set up R'); });
     return () => { current = false; stop.forEach((unsubscribe) => unsubscribe()); };
   }, [switchProject]);
 
@@ -229,12 +228,14 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, save, switchProject]);
 
+  const newSheet = () => { setDraftSheet(true); toTab('Data grid'); };
+  const importFile = () => { setDraftSheet(false); setModal('import'); };
   const add = (collection: Collection) => {
-    if (collection === 'datasets') setModal('import');
+    if (collection === 'datasets') importFile();
     else if (collection === 'layouts') newLayout();
     else if (!dataset) setModal('import');
     else if (collection === 'analyses') setModal('analysis');
-    else createGraph(dataset);
+    else setModal('graph');
   };
   const themeChange = (next: Theme) => void window.sgs.theme(next).then(setTheme, report);
   const toCode = (source: typeof codeSource) => { setCodeSource(source); toTab('R code'); };
@@ -244,9 +245,11 @@ export function App() {
   const activeDataset = tab === 'Graph' ? graphData : tab === 'Results' ? analysisData : dataset;
   const currentCode = codeSource === 'graph' ? preview.result?.code ?? '' : codeSource === 'analysis' ? analysis?.code ?? '' : stepsCode?.id === dataset?.id ? stepsCode?.code ?? '' : '';
   const tabContent: Record<Tab, () => ReactNode> = {
-    'Data grid': () => <DataView dataset={dataset} onImport={() => setModal('import')} onTransform={() => setModal('transforms')} />,
+    'Data grid': () => <DataView dataset={draftSheet ? undefined : dataset} onImport={importFile} onNewSheet={newSheet}
+      onDatasetCreated={() => setDraftSheet(false)} onTransform={() => setModal('transforms')} onAnalyze={() => add('analyses')} onGraph={() => add('graphs')} />,
     Results: () => <ResultsView analysis={analysis} create={() => add('analyses')} rerun={() => setModal('rerun')} />,
-    Graph: () => <GraphView graph={graph} preview={preview} onNew={() => add('graphs')} onExport={() => setModal('export')} onCode={() => toCode('graph')} />,
+    Graph: () => <GraphView graph={graph} preview={preview} onNew={() => add('graphs')} onExport={() => setModal('export')}
+      onCode={() => toCode('graph')} onSetup={ready ? undefined : () => setModal('setup')} />,
     'R code': () => <CodeView project={project} code={currentCode} name={(codeSource === 'graph' ? graph?.name : codeSource === 'analysis' ? analysis?.name : dataset?.name) ?? 'Generated R script'}
       data={(codeSource === 'graph' ? graphData : codeSource === 'analysis' ? analysisData : dataset)?.current} source={codeSource} onSource={setCodeSource} />,
     Layout: () => <LayoutView key={layout?.id ?? 'new'} layout={layout} project={project} />,
@@ -278,7 +281,7 @@ export function App() {
           ...recent.slice(0, 6).map((path) => ({ title: 'Open recent · ' + (path.split(/[/\\]/).at(-1) ?? path), run: () => open('project', path) })),
         ]} />
         <AppMenu label="Edit" items={[{ title: 'Import clipboard data', run: () => setModal('clipboard') }]} />
-        <AppMenu label="Data" items={[{ title: 'Import data', run: () => setModal('import') }, { title: 'Transform working data', run: () => setModal('transforms'), disabled: !dataset }]} />
+        <AppMenu label="Data" items={[{ title: 'New sheet', run: newSheet }, { title: 'Import data', run: importFile }, { title: 'Transform working data', run: () => setModal('transforms'), disabled: !dataset }]} />
         <AppMenu label="Analyze" items={[{ title: 'New analysis', run: () => add('analyses') }, { title: 'Edit and rerun', run: () => setModal('rerun'), disabled: !analysisData }]} />
         <AppMenu label="Graph" items={[{ title: 'New graph', run: () => add('graphs') }, { title: 'Graph gallery', run: () => toTab('Gallery') }]} />
         <AppMenu label="Format" items={[{ title: 'Graph properties', run: () => toTab('Graph'), disabled: !graph }]} />
@@ -296,34 +299,17 @@ export function App() {
       </Menu.Root>
       <button className="quiet engine-indicator" onClick={() => setModal('setup')}><span className={'status-dot' + (ready ? ' active' : '')} />{ready ? 'R connected' : workerState}</button>
     </div>
-    <div className="desktop">
-      <Navigator project={project} selected={selected} pick={(collection, id) => studio.select(collection, id, collectionTabs[collection])} add={add}
+    <div className={showInspector ? 'desktop' : 'desktop no-inspector'}>
+      <Navigator project={project} selected={selected} pick={(collection, id) => { setDraftSheet(false); studio.select(collection, id, collectionTabs[collection]); }} add={add}
         manage={(collection, id) => { setManage({ collection, id }); setModal('manage'); }} />
       <main className="workbench">
         <nav className="workspace-tabs" aria-label="Workspaces">{tabs.map(({ title, icon: Icon }) =>
-          <button key={title} aria-current={tab === title ? 'page' : undefined} className={tab === title ? 'active-tab' : ''} onClick={() => toTab(title)}><Icon size={15} />{title}</button>)}</nav>
+          <button key={title} aria-current={tab === title ? 'page' : undefined} className={tab === title ? 'active-tab' : ''} onClick={() => toTab(title)}><Icon size={15} />{title === 'Results' ? 'Analysis' : title}</button>)}</nav>
         {showError && <div className={error ? 'notice error' : 'notice'} role={error ? 'alert' : 'status'}><span>{showError}</span>
           <button className="icon-btn" aria-label="Dismiss message" onClick={() => useStudio.setState({ error: '', warning: '' })}><X size={15} /></button></div>}
-        {tab === 'Data grid' && !dataset ? <div className="start-view">
-          <div className="start-symbol"><Table2 size={30} strokeWidth={1.6} /></div>
-          <h1>Import your research data</h1>
-          <p>Open a workbook or paste observations to start your project.</p>
-          <div className="start-actions">
-            <FileMenuAction run={() => setModal('import')} primary><ArrowDownToLine size={17} /> Import data</FileMenuAction>
-            <FileMenuAction run={() => setModal('clipboard')}><ClipboardPaste size={16} /> Paste data</FileMenuAction>
-            <FileMenuAction run={() => switchProject(() => setModal('new'))}><FilePlus2 size={16} /> New project</FileMenuAction>
-          </div>
-          {recent.length > 0 && <div className="start-recent"><h2>Recent projects</h2>{recent.slice(0, 4).map((path) => <button key={path} onClick={() => open('project', path)}><FolderOpen size={15} />{path.split(/[/\\]/).at(-1)}</button>)}</div>}
-        </div> : tabContent[tab]()}
+        {tabContent[tab]()}
       </main>
-      {tab === 'Graph' && graph && graphData ? <GraphInspector key={graph.id} graph={graph} dataset={graphData} project={project} />
-        : <aside className="inspector context-inspector" aria-label="Project details"><h2>{tab === 'Data grid' ? 'Dataset details' : 'Project details'}</h2>
-          {activeDataset ? <section><dl><dt>Table</dt><dd>{activeDataset.name}</dd><dt>Rows</dt><dd>{nRows(activeDataset.current)}</dd><dt>Columns</dt><dd>{visibleColumns(activeDataset.current).length}</dd>
-            <dt>Edits</dt><dd>{activeDataset.steps.length}</dd>{activeDataset.import.sheet && <><dt>Worksheet</dt><dd>{activeDataset.import.sheet}</dd></>}</dl>
-            {tab === 'Data grid' && <><h3>Column roles</h3><ul className="column-list">{visibleColumns(activeDataset.current).map((col) => <li key={col.name}>
-              <span>{col.name}</span><small>{activeDataset.meta[col.name]?.role?.replaceAll('_', ' ') ?? col.type}</small></li>)}</ul></>}</section>
-            : <section><p className="muted">Dataset dimensions, assigned roles, and transformation counts appear after you import a table.</p></section>}
-        </aside>}
+      {showInspector && graph && graphData && <GraphInspector key={graph.id} graph={graph} dataset={graphData} project={project} />}
     </div>
     <footer className="status-bar">
       <button className="quiet" onClick={() => setModal('setup')}><Settings2 size={13} />{environment ? 'R ' + environment.r_version : 'R environment'}</button>
@@ -339,8 +325,9 @@ export function App() {
     {modal === 'new' && <NewProject close={close} />}
     {modal === 'import' && <ImportDialog close={close} />}
     {modal === 'clipboard' && <ImportDialog close={close} clipboard />}
-    {modal === 'analysis' && dataset && <AnalysisWizard dataset={dataset} close={close} />}
-    {modal === 'rerun' && analysisData && analysis && <AnalysisWizard dataset={analysisData} existing={analysis} close={close} />}
+    {modal === 'analysis' && dataset && <AnalysisWizard dataset={dataset} close={close} onSetup={ready ? undefined : () => setModal('setup')} />}
+    {modal === 'graph' && dataset && <GraphSuggestions dataset={dataset} close={close} />}
+    {modal === 'rerun' && analysisData && analysis && <AnalysisWizard dataset={analysisData} existing={analysis} close={close} onSetup={ready ? undefined : () => setModal('setup')} />}
     {modal === 'transforms' && dataset && <Transforms dataset={dataset} close={close} />}
     {modal === 'setup' && <SetupDialog environment={environment} close={close} />}
     {modal === 'manage' && manage && <Manage {...manage} close={close} />}

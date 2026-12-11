@@ -63,7 +63,9 @@ export function ensureRowId(cols: Column[]): Column[] {
 
 /** Coerces user input to the column's type; throws on values that cannot be converted. */
 export function coerceCell(col: Column, raw: string | null): CellValue {
-  if (raw === null || raw.trim() === '' || raw.trim().toUpperCase() === 'NA') return null;
+  if (raw === null || raw === '') return null;
+  if (col.type === 'text' || col.type === 'factor') return raw;
+  if (raw.trim() === '' || raw.trim().toUpperCase() === 'NA') return null;
   const v = raw.trim();
   switch (col.type) {
     case 'numeric': {
@@ -182,7 +184,7 @@ export function sortRows(cols: Column[], by: string[], descending: boolean[]): {
 
 // ---- clipboard ----------------------------------------------------------------
 
-export function parseDelimited(text: string, delim = '\t'): string[][] {
+export function parseDelimited(text: string, delim = '\t', keepEmptyRows = false): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -201,21 +203,21 @@ export function parseDelimited(text: string, delim = '\t'): string[][] {
     } else cell += ch;
   }
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((c) => c !== ''));
+  return keepEmptyRows ? rows : rows.filter((r) => r.some((c) => c !== ''));
 }
 
 export function inferType(values: string[]): ColumnType {
   const vals = values.filter((v) => v.trim() !== '' && v.trim().toUpperCase() !== 'NA');
   if (!vals.length) return 'numeric';
-  if (vals.every((v) => Number.isFinite(Number(v)))) return 'numeric';
+  if (vals.every((v) => Number.isFinite(Number(v)) && !/^[+-]?0\d/.test(v.trim()))) return 'numeric';
   if (vals.every((v) => /^(true|false)$/i.test(v))) return 'logical';
   return 'text';
 }
 
 export function columnsFromGrid(grid: string[][], header = true): Column[] {
   if (!grid.length) return ensureRowId([]);
-  const width = Math.max(...grid.map((r) => r.length));
-  const names = header ? grid[0].map((h, i) => h.trim() || `V${i + 1}`) : Array.from({ length: width }, (_, i) => `V${i + 1}`);
+  const width = grid.reduce((n, row) => Math.max(n, row.length), 0);
+  const names = header ? grid[0].map((h, i) => h.trim().replace(/^\.+/, '') || `V${i + 1}`) : Array.from({ length: width }, (_, i) => `V${i + 1}`);
   const unique = makeUnique([...names, ...Array.from({ length: Math.max(0, width - names.length) }, (_, i) => `V${names.length + i + 1}`)]);
   const body = header ? grid.slice(1) : grid;
   const cols: Column[] = unique.map((name, j) => {
@@ -237,26 +239,33 @@ export function pasteBlock(cols: Column[], startRow: number, startCol: string, b
   const steps: TransformStep[] = [];
   const needRows = startRow + block.length - nRows(cur);
   if (needRows > 0) {
-    const ids = getColumn(cur, ROW_ID)!.values as number[];
-    const r = insertRows(cur, needRows, ids.length ? ids[ids.length - 1] : null);
+    const r = insertRows(cur, needRows, null);
     cur = r.cols; steps.push(r.step);
-  }
+  } else cur = cloneColumns(cur);
   const ids = getColumn(cur, ROW_ID)!.values as number[];
+  const target = visibleColumns(cur);
   block.forEach((row, i) => row.forEach((val, j) => {
-    const col = vis[c0 + j];
+    const col = target[c0 + j];
     if (!col) return;
-    const r = setCell(cur, ids[startRow + i], col.name, val);
-    cur = r.cols; steps.push(r.step);
+    const index = startRow + i;
+    const value = coerceCell(col, val);
+    if (col.values[index] === value) return;
+    col.values[index] = value;
+    if (col.type === 'factor' && typeof value === 'string' && !col.levels?.includes(value)) {
+      (col.levels ??= []).push(value);
+    }
+    steps.push({ op: 'set_cell', args: { row_id: ids[index], column: col.name, value } });
   }));
   return { cols: cur, steps };
 }
 
 export function makeUnique(names: string[]): string[] {
-  const seen = new Map<string, number>();
+  const seen = new Set<string>();
   return names.map((n) => {
-    const k = seen.get(n) ?? 0;
-    seen.set(n, k + 1);
-    return k === 0 ? n : `${n}.${k}`;
+    let name = n;
+    for (let k = 1; seen.has(name); k++) name = `${n}.${k}`;
+    seen.add(name);
+    return name;
   });
 }
 
@@ -271,7 +280,9 @@ export function profile(cols: Column[]): { nRows: number; columns: ColumnProfile
   const keyCount = new Map<string, number[]>();
   for (let i = 0; i < n; i++) {
     const key = JSON.stringify(vis.map((c) => c.values[i]));
-    keyCount.set(key, [...(keyCount.get(key) ?? []), ids[i]]);
+    const matches = keyCount.get(key);
+    if (matches) matches.push(ids[i]);
+    else keyCount.set(key, [ids[i]]);
   }
   const dup = [...keyCount.values()].filter((v) => v.length > 1).flat();
   const columns = vis.map((c) => ({

@@ -189,7 +189,7 @@ h3 { font-size: 13px; font-weight: 650; }
 .column-heading { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 44px; width: 100%; padding: 4px 7px; gap: 2px; border: 0; border-radius: 0; background: transparent; font-weight: 620; }
 .column-heading span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .column-heading small { font-size: 10px; font-weight: 400; color: var(--muted); }
-.data-grid input.cell { border: 0; outline-offset: -2px; background: transparent; border-radius: 0; height: 33px; min-height: 33px; width: 100%; padding: 5px 7px; font-variant-numeric: tabular-nums; }
+.data-grid .cell { display: block; border: 0; outline-offset: -2px; background: transparent; border-radius: 0; height: 33px; min-height: 33px; width: 100%; padding: 5px 7px; font-variant-numeric: tabular-nums; resize: none; }
 .data-grid tr:nth-child(even) td:not(:first-child) { background: var(--subtle); }
 .blank-grid { padding: 14px; color: var(--muted); }
 .filter-note { margin: 6px 0 0; }
@@ -274,3 +274,19 @@ h3 { font-size: 13px; font-weight: 650; }
   .menu-trigger { padding-inline: 5px; }
   .status-bar { gap: 6px; }
 }
+
+.desktop.no-inspector { grid-template-columns: minmax(150px, 185px) minmax(0, 1fr); }
+.draft-grid thead th { height: 34px; background: var(--subtle); }
+.grid-column { text-align: left; }
+.grid-column .column-heading { min-height: 34px; }
+.grid-column select { width: calc(100% - 12px); min-height: 24px; padding: 2px 6px; margin: 0 6px 6px; font-size: 11px; }
+.data-grid tbody td.selected-cell { background: var(--active); }
+.group-bar { background: var(--subtle); border: 1px solid var(--border); border-bottom: 0; padding: 6px 8px; }
+.group-bar select, .group-bar input { width: auto; min-width: 100px; max-width: 200px; }
+.grid-more summary { padding: 4px 8px; cursor: pointer; }
+.grid-more .toolbar { padding: 4px 8px; }
+.suggestions { display: grid; gap: 6px; margin: 8px 0; }
+.suggestion { display: flex; align-items: flex-start; justify-content: flex-start; gap: 8px; text-align: left; white-space: normal; border: 1px solid var(--border); border-radius: 6px; padding: 8px; cursor: pointer; }
+.suggestion:has(:checked) { background: var(--active); border-color: var(--strong-border); }
+.suggestion strong, .suggestion small { display: block; }
+.suggestion small { color: var(--muted); margin-top: 2px; }

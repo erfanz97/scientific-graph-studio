@@ -8,6 +8,7 @@ import type { SgsResult } from '@sgs/statistics-schema';
 import type { Rendered, FigureExport } from '../electron/ipc/contract';
 import { Empty, Field, Figure, Modal, Warnings } from './components';
 import { asWarnings, message, report, useStudio } from './state';
+import { suggestCharts } from './suggestions';
 
 function autoMapping(dataset: DatasetRecord, chart: ChartId): GraphSpec['mapping'] {
   const roles: Record<MappingKey, string[]> = {
@@ -20,12 +21,32 @@ function autoMapping(dataset: DatasetRecord, chart: ChartId): GraphSpec['mapping
   }));
 }
 
-export function createGraph(dataset: DatasetRecord, chart: ChartId = 'violin_box_points') {
-  const spec = { ...newGraphSpec(chart, chartDef(chart).label), mapping: autoMapping(dataset, chart) };
+export function createGraph(dataset: DatasetRecord, chart: ChartId = 'violin_box_points', mapping?: GraphSpec['mapping']) {
+  const spec = { ...newGraphSpec(chart, chartDef(chart).label), mapping: mapping ?? autoMapping(dataset, chart) };
+  if (mapping && chart === 'scatter') spec.style.fit = 'none';
   const graph: GraphRecord = { id: newId('graph'), name: spec.name, datasetId: dataset.id, spec: { ...spec } };
   const studio = useStudio.getState();
   studio.change((project) => ({ ...project, graphs: [...project.graphs, graph] }), 'Created graph', graph.id);
   studio.select('graphs', graph.id, 'Graph');
+}
+
+export function GraphSuggestions({ dataset, close }: { dataset: DatasetRecord; close: () => void }) {
+  const suggestions = useMemo(() => suggestCharts(dataset), [dataset]);
+  const [chart, setChart] = useState<ChartId>('histogram');
+  return <Modal title="Suggested graphs" close={close}>
+    <div className="suggestions">
+      {suggestions.map((item) => <button key={item.chart} className="suggestion" onClick={() => {
+        createGraph(dataset, item.chart, item.mapping); close();
+      }}><span><strong>{chartDef(item.chart).label}</strong><small>{item.why}</small></span></button>)}
+      {!suggestions.length && <p className="muted">Enter a numeric column or mark a column as Group to get suggestions.</p>}
+    </div>
+    <details className="guidance"><summary>Choose a chart manually</summary>
+      <Field title="Chart type"><select value={chart} onChange={(event) => setChart(event.target.value as ChartId)}>
+        {CHARTS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select></Field>
+      <button onClick={() => { createGraph(dataset, chart, suggestions.find((item) => item.chart === chart)?.mapping); close(); }}>Create graph</button>
+    </details>
+  </Modal>;
 }
 
 export function readSpec(graph: GraphRecord): GraphSpec {
@@ -86,14 +107,17 @@ export function useGraphRender(project: ProjectFile, graph: GraphRecord | undefi
   return state;
 }
 
-export function GraphView({ graph, preview, onNew, onExport, onCode }: { graph?: GraphRecord; preview: ReturnType<typeof useGraphRender>; onNew: () => void; onExport: () => void; onCode: () => void }) {
-  if (!graph) return <Empty icon={<ChartNoAxesCombined size={27} />} title="Create a graph"><p>Map dataset columns and render a publication figure in R.</p><button className="primary" onClick={onNew}>New graph</button></Empty>;
+export function GraphView({ graph, preview, onNew, onExport, onCode, onSetup }: { graph?: GraphRecord; preview: ReturnType<typeof useGraphRender>; onNew: () => void; onExport: () => void; onCode: () => void; onSetup?: () => void }) {
+  if (!graph) return <Empty icon={<ChartNoAxesCombined size={27} />} title="Graph your data"><button className="primary" onClick={onNew}>Suggest graphs</button></Empty>;
   return <div className="view graph-view">
     <div className="view-heading"><div><h1>{graph.name}</h1><p>{chartDef(readSpec(graph).chart).category}{preview.result?.font ? ' · ' + preview.result.font : ''}</p></div>
-      <div className="toolbar"><button onClick={onCode}><FileCode2 size={15} /> R code</button><button className="primary" onClick={onExport} disabled={!preview.result}><Download size={15} /> Export</button></div>
+      <div className="toolbar"><button onClick={onNew}>Suggest graphs</button><button onClick={onCode}><FileCode2 size={15} /> R code</button><button className="primary" onClick={onExport} disabled={!preview.result}><Download size={15} /> Export</button></div>
     </div>
     <div className="plot-area">{preview.result ? <Figure image={preview.result.image} alt={graph.name} />
-      : <Empty icon={<ChartNoAxesCombined size={28} />} title={preview.busy ? 'Rendering in R…' : 'Figure preview'}>{preview.error && <p className="preserve">{preview.error}</p>}</Empty>}</div>
+      : <Empty icon={<ChartNoAxesCombined size={28} />} title={preview.busy ? 'Rendering in R…' : 'Figure preview'}>
+        {preview.error && <p className="preserve">{preview.error}</p>}
+        {onSetup && <button className="primary" onClick={onSetup}>Set up R to render</button>}
+      </Empty>}</div>
     <Warnings items={preview.result?.warnings} />
   </div>;
 }

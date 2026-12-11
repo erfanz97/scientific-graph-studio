@@ -8,7 +8,7 @@ export type ChartId =
   | 'paired' | 'paired_box' | 'paired_violin' | 'change_score' | 'dumbbell'
   | 'line_error' | 'line_ribbon' | 'line' | 'spaghetti' | 'trajectories'
   | 'scatter' | 'bland_altman' | 'km' | 'roc' | 'dose_response' | 'heatmap' | 'forest' | 'volcano' | 'waterfall' | 'pca'
-  | 'stacked' | 'stacked_percent' | 'grouped_bar_counts';
+  | 'stacked' | 'stacked_percent' | 'grouped_bar_counts' | 'category_counts';
 
 export type MappingKey = 'x' | 'y' | 'colour' | 'subject' | 'event' | 'y2' | 'label' | 'size';
 
@@ -70,6 +70,7 @@ export const CHARTS: ChartDef[] = [
   { id: 'stacked', label: 'Stacked bars (counts)', category: 'Proportions', mappings: [X('Category'), { key: 'colour', label: 'Fill', required: true }] },
   { id: 'stacked_percent', label: '100% stacked bars', category: 'Proportions', mappings: [X('Category'), { key: 'colour', label: 'Fill', required: true }] },
   { id: 'grouped_bar_counts', label: 'Grouped bars (counts)', category: 'Proportions', mappings: [X('Category'), { key: 'colour', label: 'Fill', required: true }] },
+  { id: 'category_counts', label: 'Category counts', category: 'Proportions', mappings: [X('Category')] },
 ];
 
 export function chartDef(id: ChartId): ChartDef {

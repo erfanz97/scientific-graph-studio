@@ -2,13 +2,15 @@
 
 ## Prepare data
 
-Choose **Import data**, browse to a file, and select the worksheet for an Excel workbook. Preview it before importing. Open a column heading to change its name or type, assign a role, and confirm measurement units. The **Original** view shows the imported snapshot. Edits and transformations appear in the audit trail. View filters only change which rows appear in the grid.
+Type or paste directly into the data grid. Enable **Pasted data has column headers** on a blank sheet when the first row contains names. Drag or Shift-click to select a range and copy it with Ctrl+C. Use **New sheet** for another table or **Import file** to open a workbook and preview a worksheet.
+
+Choose **Group** under a column heading or add a **Group column**. Select the rows, enter the group name beside **Assign group**, then choose **Fill selected rows**. If each group is stored in its own numeric column, choose **Columns are groups** and select the columns to stack. Open a column heading to edit its name, type, or measurement unit. Find **Original**, filters, and the audit trail under **Table options**.
 
 ## Analyze and graph
 
-Choose an experimental design and a suitable analysis. Inspect warnings, sample sizes, estimates, confidence intervals, p-values, and effect sizes in Results. If observations change, rerun affected analyses before using attached annotations.
+Choose **Analyze** for suggestions based on column types and roles, group counts, and explicitly identified repeated measurements. Review the mapped columns and confirm independence where required before running an analysis. Inspect warnings, sample sizes, estimates, confidence intervals, p-values, and effect sizes in **Analysis**. If observations change, rerun affected analyses before using attached annotations.
 
-Create a graph and choose columns in Graph properties. For repeated measurements, map the subject ID and condition or time column. Choose a palette and style preset, then customize the plot. In **Annotations**, select a result that compares the plotted groups and outcome.
+Choose **Graph** for suggested charts with columns already mapped. Edit the mappings in Graph properties. For repeated measurements, map the subject ID and condition or time column. Choose a palette and style preset, then customize the plot. In **Annotations**, select a result that compares the plotted groups and outcome.
 
 ## Export and reopen
 

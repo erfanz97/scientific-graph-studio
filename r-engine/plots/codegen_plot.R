@@ -509,6 +509,10 @@ sgs_palettes <- list(
 }
 
 .chart_stacked <- function(spec, st, m) {
+  if (identical(spec$chart, "category_counts")) {
+    return(c(sprintf("p <- ggplot(data, aes(x = %s))", bt(m$x)),
+             sprintf("p <- p + geom_bar(width = %s, fill = %s, alpha = %s)", rn(st$bar_width), rq(.palette_values(st, "category")[1]), rn(st$bar_alpha))))
+  }
   pos <- if (identical(spec$chart, "stacked_percent")) "\"fill\"" else if (identical(spec$chart, "grouped_bar_counts")) "position_dodge()" else "\"stack\""
   c(sprintf("p <- ggplot(data, aes(x = %s, fill = %s, colour = %s))", bt(m$x), bt(m$colour), bt(m$colour)),
     sprintf("p <- p + geom_bar(position = %s, width = %s, alpha = %s, linewidth = 0.25)", pos, rn(st$bar_width), rn(st$bar_alpha)),
@@ -522,7 +526,7 @@ sgs_chart_catalog <- list(
   paired = c("paired", "paired_box", "paired_violin", "change_score", "dumbbell"),
   longitudinal = c("line_error", "line_ribbon", "line", "spaghetti", "trajectories"),
   other = c("scatter", "bland_altman", "km", "roc", "dose_response", "heatmap", "forest", "volcano", "waterfall", "pca",
-            "stacked", "stacked_percent", "grouped_bar_counts")
+            "stacked", "stacked_percent", "grouped_bar_counts", "category_counts")
 )
 
 # ---- main entry ------------------------------------------------------------------
@@ -541,9 +545,10 @@ sgs_plot_code <- function(spec) {
   lines <- .code_header(spec, st)
   levels_x <- spec$levels$x %||% NULL
   levels_c <- spec$levels$colour %||% NULL
-  discrete_x <- family %in% c("distribution", "paired")
+  count_chart <- chart %in% c("stacked", "stacked_percent", "grouped_bar_counts", "category_counts")
+  discrete_x <- family %in% c("distribution", "paired") || count_chart
   lines <- c(lines, .code_levels(m$x, levels_x, discrete = discrete_x),
-             if (has(m$colour) && !identical(m$colour, m$x)) .code_levels(m$colour, levels_c))
+             if (has(m$colour) && !identical(m$colour, m$x)) .code_levels(m$colour, levels_c, discrete = count_chart || family %in% c("paired", "longitudinal")))
   colour_var <- switch(family, distribution = m$colour %||% m$x, paired = m$colour %||% m$x, univariate = if (chart == "ridgeline") m$x else m$colour,
                        longitudinal = m$colour, other = if (chart %in% c("km", "roc", "volcano", "heatmap", "forest", "bland_altman")) NULL else m$colour)
   builder <- switch(family,
@@ -551,7 +556,7 @@ sgs_plot_code <- function(spec) {
     paired = switch(chart, change_score = .chart_change_score, dumbbell = .chart_dumbbell, .chart_paired),
     other = switch(chart, scatter = .chart_scatter, bland_altman = .chart_bland_altman, km = .chart_km, roc = .chart_roc,
                    dose_response = .chart_dose_response, heatmap = .chart_heatmap, forest = .chart_forest, volcano = .chart_volcano,
-                   waterfall = .chart_waterfall, pca = .chart_pca, stacked = , stacked_percent = , grouped_bar_counts = .chart_stacked))
+                   waterfall = .chart_waterfall, pca = .chart_pca, stacked = , stacked_percent = , grouped_bar_counts = , category_counts = .chart_stacked))
   lines <- c(lines, builder(spec, st, m))
   # colour scales: named per level so colours stay stable across figures
   if (has(colour_var) && !(chart %in% c("km", "roc"))) {
